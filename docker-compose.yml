@@ -17,6 +17,7 @@ services:
     restart: unless-stopped
 
   codex-webhook:
+    profiles: ["codex"]
     build:
       context: .
       dockerfile: demos/codex_webhook/Dockerfile
