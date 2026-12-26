@@ -122,7 +122,7 @@ def build_prompt(req: HookRequest, output_dir_rel: str = "outputs") -> str:
 hook = WeClawHookApp(
     secret=os.getenv("CODEX_WEBHOOK_SECRET") or os.getenv("WEBHOOK_SECRET", ""),
     title="WeClaw Local Codex CLI Webhook Demo",
-    version="0.2.0",
+    version="0.1.0",
     default_cost=FIXED_COST_CREDITS,
     health_extra=lambda: {
         "codex_bin": resolve_codex_bin(),

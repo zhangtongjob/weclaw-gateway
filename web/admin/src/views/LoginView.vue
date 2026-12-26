@@ -56,7 +56,7 @@ async function handleSubmit() {
         </ul>
       </div>
 
-      <div class="login-panel-foot">WeClaw Gateway Console v0.2</div>
+      <div class="login-panel-foot">WeClaw Gateway Console v0.1</div>
     </aside>
 
     <main class="login-form-panel">

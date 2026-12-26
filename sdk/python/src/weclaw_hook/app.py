@@ -19,7 +19,7 @@ class WeClawHookApp:
         *,
         secret: str = "",
         title: str = "WeClaw Hook Service",
-        version: str = "0.2.0",
+        version: str = "0.1.0",
         max_skew_seconds: int | None = 300,
         default_cost: int = 1,
         health_extra: dict[str, Any] | Callable[[], dict[str, Any]] | None = None,

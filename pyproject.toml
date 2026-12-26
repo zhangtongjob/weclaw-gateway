@@ -1,6 +1,6 @@
 [project]
 name = "weclaw-gateway"
-version = "0.2.0"
+version = "0.1.0"
 description = "Open-source multi-tenant WeChat iLink (ClawBot) billing and extensible API gateway with Hook SDK and 7-modality media support"
 readme = "README.md"
 license = { text = "MIT" }

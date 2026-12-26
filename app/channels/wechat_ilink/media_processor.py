@@ -350,7 +350,7 @@ class WeChatMediaProcessor:
                 url,
                 allowed_internal_hosts=self._allowed_internal,
                 timeout=8.0,
-                headers={"User-Agent": "WeClawGateway/0.2"},
+                headers={"User-Agent": "WeClawGateway/0.1"},
             )
             ctype = resp.headers.get("content-type", "")
             if resp.status_code != 200 or "html" not in ctype.lower():

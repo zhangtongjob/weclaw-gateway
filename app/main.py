@@ -154,7 +154,7 @@ def create_app(config: AppConfig | None = None, *, start_background_workers: boo
         await http_pool.aclose()
         await engine.dispose()
 
-    app = FastAPI(title="WeClaw Gateway", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="WeClaw Gateway", version="0.1.0", lifespan=lifespan)
 
     @app.get("/health")
     async def health() -> dict:
