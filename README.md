@@ -1,6 +1,6 @@
 # WeClaw Gateway
 
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.12+-059669.svg)](https://www.python.org/)
 [![Admin UI](https://img.shields.io/badge/Admin-Vue_3_+_TypeScript-42b883.svg)](web/admin)
 
@@ -85,7 +85,7 @@ weclaw-gateway/
 ### 方式一：Docker Compose 一键部署（推荐）
 
 ```bash
-git clone <your-repo-url> weclaw-gateway
+git clone https://github.com/zhangtongjob/weclaw-gateway.git weclaw-gateway
 cd weclaw-gateway
 cp .env.example .env
 # 编辑 .env，填入随机生成的 MASTER_ENCRYPTION_KEY 与 ADMIN_SECRET_TOKEN
@@ -238,4 +238,4 @@ uv run pytest -v
 
 ## 开源协议
 
-本项目基于 [Apache License 2.0](LICENSE) 协议开源。
+本项目基于 [MIT License](LICENSE) 协议开源。

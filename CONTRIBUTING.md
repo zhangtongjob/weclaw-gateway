@@ -29,4 +29,4 @@ uv run pytest -v
 
 - 保持 PR 聚焦单一改动，新增逻辑请补充对应单元测试。
 - 不要提交 `.env`、`data/`、数据库文件或任何真实凭证/本机绝对路径。
-- 提交代码即表示您同意以 [Apache License 2.0](LICENSE) 协议授权您的贡献。
+- 提交代码即表示您同意以 [MIT License](LICENSE) 协议授权您的贡献。

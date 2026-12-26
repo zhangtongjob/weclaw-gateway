@@ -7,7 +7,7 @@ name = "weclaw-hook"
 version = "0.2.0"
 description = "Python SDK for building HMAC-verified Webhook services and registering routes with WeClaw Gateway"
 readme = "README.md"
-license = { text = "Apache-2.0" }
+license = { text = "MIT" }
 requires-python = ">=3.10"
 authors = [{ name = "Tong.Zhang" }]
 dependencies = [
