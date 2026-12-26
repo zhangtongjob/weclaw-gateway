@@ -35,7 +35,15 @@ Ideal for personal or team self-hosted multi-account WeChat AI assistants, local
 
 ## UI Screenshots
 
-All screenshots below use sanitized demo data:
+### WeChat Chat Experience
+
+| Low-Balance Redeem & Free Failure Fallback | `/help` Built-in & Extension Commands | Subscription Renew & AI Image Return |
+| :---: | :---: | :---: |
+| ![Low-Balance Redeem & Free Failure Fallback](docs/images/07-wechat-redeem-fallback.jpg) | ![Built-in & Extension Commands](docs/images/08-wechat-help.jpg) | ![Subscription Renew & AI Image Return](docs/images/09-wechat-image-gen.jpg) |
+
+### Web Portal & Admin Console
+
+The web screenshots below use sanitized demo data:
 
 | QR Onboarding Home | Customer Account & CDK Top-Up |
 | :---: | :---: |

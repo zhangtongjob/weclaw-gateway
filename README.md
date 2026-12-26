@@ -38,7 +38,15 @@ WeClaw Gateway 将微信 ClawBot（iLink）个人通道封装为**多租户、�
 
 ## 界面预览
 
-以下截图均使用脱敏演示数据截取：
+### 微信端交互效果
+
+| 欠费充值与异常免扣费 | `/help` 内置与扩展指令 | 订阅续费与 AI 生图回传 |
+| :---: | :---: | :---: |
+| ![欠费充值与异常免扣费](docs/images/07-wechat-redeem-fallback.jpg) | ![内置与扩展指令](docs/images/08-wechat-help.jpg) | ![订阅续费与 AI 生图回传](docs/images/09-wechat-image-gen.jpg) |
+
+### 网页端与管理后台
+
+以下网页端截图使用脱敏演示数据截取：
 
 | 扫码绑定首页 | 客户自助查账与卡密充值 |
 | :---: | :---: |
