@@ -1,0 +1,17 @@
+services:
+  gateway:
+    build: .
+    container_name: weclaw-gateway
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./plugins:/app/plugins
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=sqlite+aiosqlite:////app/data/gateway.db
+      - CONFIG_PATH=/app/data/config.yaml
+      - MEDIA_TMP_DIR=/app/data/media_tmp
+    stop_grace_period: 30s
+    restart: unless-stopped

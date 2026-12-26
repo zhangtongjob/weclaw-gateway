@@ -1,0 +1,46 @@
+security:
+  # Block all Webhook requests resolving to private, loopback, or link-local IPs by default.
+  # Add internal service hostnames here only if explicitly trusted.
+  allowed_internal_hosts: []
+  # Set true to fetch title/snippet of inbound hyperlinks using SSRF-guarded HTTP GET.
+  fetch_link_preview: false
+
+billing:
+  enable_signup_gift: false
+  signup_gift_credits: 0
+  insufficient_reply: "当前可用点数不足，请直接在此对话发送 /redeem 加您的卡密完成充值。"
+  hold_ttl_seconds: 900
+  hibernate_inactive_days: 7
+
+media:
+  max_image_bytes: 10485760      # 10 MB
+  max_voice_bytes: 5242880       # 5 MB
+  max_file_bytes: 20971520       # 20 MB
+  max_video_bytes: 52428800      # 50 MB
+  max_extracted_chars: 20000
+  max_zip_uncompressed_bytes: 104857600  # 100 MB zip-bomb guard
+
+memory:
+  max_turns: 10
+  ttl_seconds: 7200
+
+routes:
+  - command: "/translate"
+    type: "webhook"
+    endpoint: "https://httpbin.org/post"
+    secret: "${WEBHOOK_SECRET}"
+    timeout_seconds: 25
+    max_freeze_credits: 2
+    fixed_cost: 2
+    description: "外部 HTTP Webhook 翻译示例"
+
+  - command: "*"
+    type: "openai"
+    base_url: "https://api.openai.com/v1"
+    api_key: "${UPSTREAM_API_KEY}"
+    model: "gpt-4o-mini"
+    max_tokens: 2000
+    credits_per_1k_tokens: 10
+    max_freeze_credits: 30
+    system_prompt: "你是一个专业、简洁的微信 AI 助手。"
+    description: "默认多模态对话路由"

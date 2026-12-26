@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>自助查账与卡密充值 - WeClaw Gateway</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="dot"></span>WeClaw Gateway</div>
+    <nav>
+      <a href="/">扫码绑定</a>
+      <a href="/account.html" class="active">自助查账</a>
+      <a href="/admin/">管理后台</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="authWarning" class="card" style="display:none;">
+      <h1>需要登录验证</h1>
+      <p class="muted">请先在首页扫码登录，或在微信对话框发送 <code>/web</code> 获取 5 分钟单次查账链接。</p>
+      <div class="notice err" id="authError" style="display:none;"></div>
+      <hr style="border:0;border-top:1px solid var(--border);margin:18px 0;" />
+      <h2>休眠账户卡密唤醒（免登录）</h2>
+      <div class="row">
+        <div>
+          <label for="wakeUserId">微信标识（ilink_user_id）</label>
+          <input id="wakeUserId" placeholder="例如 xxx@im.wechat" />
+        </div>
+        <div>
+          <label for="wakeCode">卡密兑换码</label>
+          <input id="wakeCode" placeholder="WX-XXXX-XXXX-XXXX" />
+        </div>
+        <div class="fixed" style="align-self:flex-end;">
+          <button id="wakeBtn" class="btn">兑换并唤醒</button>
+        </div>
+      </div>
+      <div id="wakeMsg" class="notice" style="display:none;"></div>
+    </section>
+
+    <div id="accountPanel" style="display:none;">
+      <section class="card">
+        <div class="row" style="justify-content:space-between;align-items:center;">
+          <div>
+            <h1 style="margin:0;">我的账户 <span id="acctId" class="muted"></span></h1>
+            <p class="muted" style="margin:4px 0 0;">绑定标识：<span id="ilinkId">-</span> <span id="pollBadge" class="badge">-</span></p>
+          </div>
+          <div class="fixed">
+            <button id="logoutBtn" class="btn secondary sm">退出登录</button>
+          </div>
+        </div>
+        <div class="stats" style="margin-top:16px;">
+          <div class="stat">
+            <div class="muted">可用点数</div>
+            <div class="val" id="statBalance">0</div>
+          </div>
+          <div class="stat">
+            <div class="muted">预冻结点数</div>
+            <div class="val" id="statFrozen">0</div>
+          </div>
+          <div class="stat">
+            <div class="muted">计费模式</div>
+            <div class="val" id="statPlan" style="font-size:18px;">-</div>
+          </div>
+          <div class="stat">
+            <div class="muted">订阅到期</div>
+            <div class="val" id="statExpire" style="font-size:14px;">无</div>
+          </div>
+        </div>
+
+        <h2>卡密充值 / 续费</h2>
+        <div class="row">
+          <div>
+            <input id="cdkInput" placeholder="输入卡密，例如 WX-XXXX-XXXX-XXXX" />
+          </div>
+          <div class="fixed">
+            <button id="redeemBtn" class="btn">立即核销</button>
+          </div>
+        </div>
+        <div id="redeemMsg" class="notice" style="display:none;"></div>
+      </section>
+
+      <section class="card">
+        <h2>最近账单流水</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>时间</th>
+                <th>类型</th>
+                <th>变动</th>
+                <th>结余</th>
+                <th>触发模块</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const authWarning = document.getElementById("authWarning");
+    const authError = document.getElementById("authError");
+    const accountPanel = document.getElementById("accountPanel");
+    const redeemMsg = document.getElementById("redeemMsg");
+    const wakeMsg = document.getElementById("wakeMsg");
+
+    function setNotice(el, text, kind = "") {
+      el.textContent = text;
+      el.className = "notice" + (kind ? " " + kind : "");
+      el.style.display = "block";
+    }
+
+    async function loadSummary() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("error") === "invalid_magic_link") {
+        authError.textContent = "查账链接已失效或已被使用，请在微信内重新发送 /web。";
+        authError.style.display = "block";
+      }
+
+      const resp = await fetch("/api/account/summary");
+      if (resp.status === 401) {
+        authWarning.style.display = "block";
+        accountPanel.style.display = "none";
+        return;
+      }
+      if (!resp.ok) {
+        authWarning.style.display = "block";
+        return;
+      }
+      const data = await resp.json();
+      authWarning.style.display = "none";
+      accountPanel.style.display = "block";
+
+      document.getElementById("acctId").textContent = `#${data.user_id}`;
+      document.getElementById("statBalance").textContent = data.balance;
+      document.getElementById("statFrozen").textContent = data.frozen_balance;
+      document.getElementById("statPlan").textContent = data.plan_type === "subscription" ? "包期订阅" : "按量计费";
+      document.getElementById("statExpire").textContent = data.expire_at ? data.expire_at.replace("T", " ").slice(0, 16) : "无";
+
+      if (data.binding) {
+        document.getElementById("ilinkId").textContent = data.binding.ilink_user_id;
+        const badge = document.getElementById("pollBadge");
+        badge.textContent = data.binding.poll_status;
+        badge.className = `badge ${data.binding.poll_status}`;
+      }
+
+      const tbody = document.getElementById("ledgerBody");
+      if (!data.ledger || data.ledger.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="muted">暂无流水记录</td></tr>';
+      } else {
+        tbody.innerHTML = data.ledger.map(item => `
+          <tr>
+            <td>${item.created_at.replace("T", " ").slice(0, 19)}</td>
+            <td>${item.change_type}</td>
+            <td style="color:${item.amount >= 0 ? '#057a3d' : '#d93025'};font-weight:600;">
+              ${item.amount >= 0 ? "+" + item.amount : item.amount}
+            </td>
+            <td>${item.balance_after}</td>
+            <td>${item.handler_name || "-"}</td>
+          </tr>
+        `).join("");
+      }
+    }
+
+    document.getElementById("redeemBtn").addEventListener("click", async () => {
+      const code = document.getElementById("cdkInput").value.trim();
+      if (!code) return;
+      const resp = await fetch("/api/account/redeem", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        setNotice(redeemMsg, data.detail || "兑换失败", "err");
+        return;
+      }
+      setNotice(redeemMsg, data.message, "ok");
+      document.getElementById("cdkInput").value = "";
+      loadSummary();
+    });
+
+    document.getElementById("wakeBtn").addEventListener("click", async () => {
+      const ilink_user_id = document.getElementById("wakeUserId").value.trim();
+      const code = document.getElementById("wakeCode").value.trim();
+      if (!ilink_user_id || !code) return;
+      const resp = await fetch("/api/account/redeem", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ilink_user_id, code }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        setNotice(wakeMsg, data.detail || "唤醒失败", "err");
+        return;
+      }
+      setNotice(wakeMsg, data.message + "（已重新唤醒轮询通道）", "ok");
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      await fetch("/api/account/logout", { method: "POST" });
+      window.location.href = "/";
+    });
+
+    loadSummary();
+  </script>
+</body>
+</html>

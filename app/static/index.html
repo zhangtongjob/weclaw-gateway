@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>微信扫码绑定 - WeClaw Gateway</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="dot"></span>WeClaw Gateway</div>
+    <nav>
+      <a href="/" class="active">扫码绑定</a>
+      <a href="/account.html">自助查账</a>
+      <a href="/admin/">管理后台</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="grid">
+      <section class="card center">
+        <h1>扫码激活专属微信通道</h1>
+        <p class="muted">基于腾讯官方 iLink Bot 协议，重绑自动合并原有余额。</p>
+        <div id="qrBox" class="qr-box">
+          <span class="muted">点击下方按钮生成二维码</span>
+        </div>
+        <div class="row" style="justify-content:center;">
+          <button id="genBtn" class="btn fixed">生成登录二维码</button>
+        </div>
+        <div id="statusMsg" class="notice" style="display:none;"></div>
+      </section>
+
+      <section class="card">
+        <h2>支持的消息模态</h2>
+        <p class="muted">底座已完成端到端加密媒体解密、文档提取与语音转写适配：</p>
+        <div class="chips">
+          <span class="chip">文本对话与引用</span>
+          <span class="chip">超链接识别与预览</span>
+          <span class="chip">图片 AES 解密与回传</span>
+          <span class="chip">Word (.docx / .doc)</span>
+          <span class="chip">Excel (.xlsx / .xls / .csv)</span>
+          <span class="chip">语音 ASR 与 SILK 转 WAV</span>
+          <span class="chip">视频流式解密与封面提取</span>
+        </div>
+        <hr style="border:0;border-top:1px solid var(--border);margin:20px 0;" />
+        <h2>微信内常用免费指令</h2>
+        <ul class="muted" style="padding-left:18px;margin:0;">
+          <li><code>/redeem &lt;卡密&gt;</code>：欠费不断连，对话内直接充值复活</li>
+          <li><code>/balance</code>：查看当前可用点数、冻结点数与到期时间</li>
+          <li><code>/web</code>：获取 5 分钟单次网页查账链接</li>
+          <li><code>/clear</code>：清空多轮对话记忆</li>
+          <li><code>/help</code>：查看全部扩展指令列表</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const genBtn = document.getElementById("genBtn");
+    const qrBox = document.getElementById("qrBox");
+    const statusMsg = document.getElementById("statusMsg");
+    let pollTimer = null;
+
+    function showNotice(text, kind = "") {
+      statusMsg.textContent = text;
+      statusMsg.className = "notice" + (kind ? " " + kind : "");
+      statusMsg.style.display = "block";
+    }
+
+    function stopPoll() {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    }
+
+    async function generateQr() {
+      stopPoll();
+      genBtn.disabled = true;
+      showNotice("正在向微信请求登录二维码...");
+      try {
+        const resp = await fetch("/api/onboarding/qrcode", { method: "POST" });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || "获取失败");
+        if (data.qr_data_uri) {
+          const img = document.createElement("img");
+          img.alt = "微信登录二维码";
+          img.src = data.qr_data_uri;
+          qrBox.replaceChildren(img);
+        } else {
+          qrBox.innerHTML = data.qr_svg;
+        }
+        showNotice("请使用手机微信扫码并确认授权...");
+        startPoll(data.qrcode);
+      } catch (err) {
+        showNotice("生成失败：" + err.message, "err");
+      } finally {
+        genBtn.disabled = false;
+      }
+    }
+
+    function startPoll(qrcode) {
+      pollTimer = setInterval(async () => {
+        try {
+          const resp = await fetch(`/api/onboarding/qrcode/${encodeURIComponent(qrcode)}/status`);
+          const data = await resp.json();
+          if (!resp.ok) {
+            stopPoll();
+            showNotice("轮询失败：" + (data.detail || resp.statusText), "err");
+            return;
+          }
+          if (data.status === "wait") {
+            return;
+          }
+          if (data.status === "scaned" || data.status === "scanned") {
+            showNotice("已扫码，请在手机上点击确认授权...");
+            return;
+          }
+          if (data.status === "expired") {
+            stopPoll();
+            showNotice("二维码已过期，请点击按钮重新生成。", "err");
+            return;
+          }
+          if (data.status === "confirmed") {
+            stopPoll();
+            showNotice(
+              `${data.is_new_user ? "绑定成功" : "重绑合并成功"}！账户 ID #${data.user_id}，当前余额 ${data.balance} 点。正在跳转查账页...`,
+              "ok"
+            );
+            setTimeout(() => { window.location.href = "/account.html"; }, 1200);
+          }
+        } catch (err) {
+          console.error(err);
+        }
+      }, 2000);
+    }
+
+    genBtn.addEventListener("click", generateQr);
+  </script>
+</body>
+</html>

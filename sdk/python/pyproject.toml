@@ -1,0 +1,27 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "weclaw-hook"
+version = "0.2.0"
+description = "Python SDK for building HMAC-verified Webhook services and registering routes with WeClaw Gateway"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.10"
+authors = [{ name = "Tong.Zhang" }]
+dependencies = [
+    "fastapi>=0.115",
+    "httpx>=0.27",
+    "pydantic>=2.7",
+]
+
+[project.scripts]
+weclaw-hook = "weclaw_hook.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/weclaw_hook"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

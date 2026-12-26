@@ -1,0 +1,43 @@
+[project]
+name = "weclaw-gateway"
+version = "0.2.0"
+description = "Open-source multi-tenant WeChat iLink (ClawBot) billing and extensible API gateway with Hook SDK and 7-modality media support"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "httpx>=0.28",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "aiosqlite>=0.20",
+    "alembic>=1.14",
+    "pydantic>=2.10",
+    "pydantic-settings>=2.6",
+    "PyYAML>=6.0",
+    "cryptography>=44.0",
+    "PyJWT>=2.10",
+    "segno>=1.6",
+    "python-docx>=1.1",
+    "openpyxl>=3.1",
+    "xlrd>=2.0.1",
+    "weclaw-hook",
+]
+
+[project.optional-dependencies]
+voice = ["pilk>=0.2.4"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.25",
+]
+
+[tool.uv.sources]
+weclaw-hook = { path = "sdk/python", editable = true }
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests", "sdk/python/tests"]
+pythonpath = ["."]
