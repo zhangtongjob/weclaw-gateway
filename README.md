@@ -8,6 +8,17 @@
 
 > **合规与定位说明**：本网关基于腾讯官方微信 ClawBot 底层 `iLink Bot API`（`ilinkai.weixin.qq.com`）实现。该接口定位于个人自托管 AI 助手通道，**不支持好友群聊与跨天主动推送**；单出口 IP 同时托管数百个以上微信号可能触发腾讯服务端流控。推荐用于个人自托管、团队内部共享与中小规模私域工具托管。
 
+## 项目目的与适用场景
+
+WeClaw Gateway 将微信 ClawBot（iLink）个人通道封装为**多租户、可计费、可观测、可扩展**的服务底座，核心解决四类问题：
+
+- **统一多租户托管**：客户自助扫码授权、`bot_token` AES-256-GCM 静态加密、重绑合并与 `errcode -14` 会话守卫冷却，免去人工维护多实例的成本。
+- **防超扣计费闭环**：原子预冻结（`balance -> frozen_balance`），仅在下游执行且微信投递成功后实扣退差，失败/超时/投递失败自动全额解冻。
+- **全模态办公兼容**：屏蔽 CDN AES-128-ECB 加解密及 Word/Excel/CSV/SILK 语音解析细节，向下游暴露统一强类型上下文。
+- **低门槛业务扩展**：提供 Python 原生插件、跨语言 HTTP Webhook（配套 `weclaw-hook` SDK）以及零代码 OpenAI 兼容多模态路由三种模式。
+
+适用场景：个人/团队自托管多账号微信 AI 助手、本地 CLI/微服务微信入口桥接、中小规模私域工具服务（按量点数或包期订阅）。
+
 ## 核心特性
 
 - **多租户扫码托管与重绑合并**：每位用户扫码授权独立通道，凭证以 AES-256-GCM 加密落库；重新扫码自动按 `ilink_user_id` 合并原账户并保留余额。
@@ -75,7 +86,12 @@ weclaw-gateway/
 │   └── codex_webhook/       # 本地 Codex CLI 接入示例（支持生图与 Word/Excel 回传）
 ├── plugins/                 # 挂载目录：自定义 Python 业务插件
 ├── alembic/                 # 数据库迁移脚本
-├── docs/hook-protocol.md    # 完整 Webhook HTTP 协议与多语言验签规范
+├── docs/
+│   ├── architecture.md      # 实现原理、状态机、预冻结账务、7 模态加解密与安全模型
+│   ├── configuration.md     # 环境变量、config.yaml、管理后台/自助端操作手册与排障
+│   ├── deployment.md        # Docker / uv+systemd / PostgreSQL / HTTPS / WAL 热备份
+│   ├── extensions.md        # 三种扩展方式对比、weclaw-hook SDK、插件与 Demo 演练
+│   └── hook-protocol.md     # 完整 Webhook HTTP 协议与多语言验签规范
 ├── Dockerfile               # 三阶段构建（Node 22 + uv + Python 3.12）
 └── docker-compose.yml       # 一键部署编排
 ```
@@ -132,6 +148,29 @@ uv sync --python 3.12 --extra voice
 | `/web` | 生成 5 分钟有效、单次消费的网页查账与充值链接 |
 | `/clear` | 清空当前多轮对话滑动窗口记忆 |
 | `/help` | 查看全部已注册指令与支持的消息模态 |
+
+## 文档导航
+
+| 文档 | 内容说明 |
+| :--- | :--- |
+| [架构与实现原理](docs/architecture.md) | 项目目的、iLink 协议边界与七接口契约、`-14` 状态机、八阶段责任链、原子预冻结 SQL、7 模态加解密、消息日志脱敏与安全架构 |
+| [配置说明与操作手册](docs/configuration.md) | `.env` 与 `data/config.yaml` 完整字段参考、超时链路对齐原则、外部 OpenAI 兼容服务配置、管理后台与客户自助端操作手册及排障表 |
+| [部署与运维指南](docs/deployment.md) | Docker Compose 一键部署、`uv` + `systemd` 源码部署、PostgreSQL 迁移、Nginx/Caddy HTTPS、SQLite WAL 热备份与升级清单 |
+| [扩展开发指南](docs/extensions.md) | Webhook（`weclaw-hook` SDK）、OpenAI 兼容路由与 `plugins/*.py` 原生插件对比、路由优先级、开发最佳实践与 Demo 演练 |
+| [Webhook 协议规范](docs/hook-protocol.md) | 跨语言 HTTP 请求/响应契约及 Python / Node.js / Go `HMAC-SHA256` 验签示例 |
+| [weclaw-hook SDK](sdk/python/README.md) | 官方 Python Webhook SDK 安装、导出 API 与 `weclaw-hook` CLI 说明 |
+
+## 扩展方式概览
+
+网关路由按以下优先级解析：**内置免费指令** → **Python 插件（`plugins/*.py`）** → **数据库动态路由（`/admin/routes`）** → **YAML 静态路由（`data/config.yaml`）** → **兜底路由 `*`**。
+
+| 扩展方式 | 语言 / 隔离 | 热更新 | 适用场景 |
+| :--- | :--- | :--- | :--- |
+| HTTP Webhook + `weclaw-hook` | 任意语言，独立进程 | 支持（后台保存即生效） | 微服务、本地 CLI（如 Codex）、生图/Word/Excel 回传 |
+| OpenAI 兼容路由 | 零代码配置 | 支持（后台保存即生效） | 接入 OpenAI、DeepSeek、OpenRouter、New-API、Ollama |
+| 原生 Python 插件 | Python，网关进程内 | 不支持（重启生效） | 低延迟工具、复用共享 `ctx.http_client` 连接池 |
+
+完整示例与选型细节请见 [扩展开发指南](docs/extensions.md)。
 
 ## 使用 `weclaw-hook` SDK 快速接入业务
 
