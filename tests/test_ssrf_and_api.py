@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from app.core.config import AppConfig, EnvSettings, YamlConfig
 from app.core.database import create_engine_and_session
 from app.core.ssrf_guard import SSRFBlockedError, validate_outbound_url
+from app import main as app_main
 from app.main import create_app
 from app.models.base import Base
 
@@ -31,10 +32,16 @@ async def test_ssrf_guard_blocks_internal_and_allows_whitelist():
     )
 
 
-def test_fastapi_routes_static_pages_admin_and_signed_media(tmp_path: Path):
+def test_fastapi_routes_static_pages_admin_and_signed_media(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     media_dir = tmp_path / "media_tmp"
     media_dir.mkdir(parents=True, exist_ok=True)
     db_file = tmp_path / "api.db"
+
+    if not (app_main.ADMIN_DIST_DIR / "index.html").is_file():
+        fake_dist = tmp_path / "fake_dist"
+        fake_dist.mkdir(parents=True, exist_ok=True)
+        (fake_dist / "index.html").write_text('<!doctype html><html><body><div id="app"></div></body></html>', encoding="utf-8")
+        monkeypatch.setattr(app_main, "ADMIN_DIST_DIR", fake_dist)
 
     env = EnvSettings(
         MASTER_ENCRYPTION_KEY="test-master-key-32-bytes-minimum!",
@@ -191,3 +198,19 @@ def test_fastapi_routes_static_pages_admin_and_signed_media(tmp_path: Path):
         import base64
         png_bytes = base64.b64decode(qr_json["qr_data_uri"].split(",", 1)[1])
         assert png_bytes.startswith(b"\x89PNG\r\n\x1a\n")
+
+
+def test_admin_spa_returns_503_when_dist_missing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    empty_dist = tmp_path / "missing_dist"
+    monkeypatch.setattr(app_main, "ADMIN_DIST_DIR", empty_dist)
+    env = EnvSettings(
+        MASTER_ENCRYPTION_KEY="test-master-key-32-bytes-minimum!",
+        ADMIN_SECRET_TOKEN="super-secret-admin",
+        DATABASE_URL=f"sqlite+aiosqlite:///{tmp_path / 'empty.db'}",
+        MEDIA_TMP_DIR=str(tmp_path / "media_tmp"),
+    )
+    app = create_app(AppConfig(env=env, yaml_cfg=YamlConfig()), start_background_workers=False)
+    with TestClient(app) as client:
+        resp = client.get("/admin/")
+        assert resp.status_code == 503
+        assert "Admin UI not built" in resp.text

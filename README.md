@@ -1,40 +1,30 @@
 # WeClaw Gateway
 
+[![CI](https://github.com/zhangtongjob/weclaw-gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/zhangtongjob/weclaw-gateway/actions/workflows/ci.yml)
+[![GHCR](https://img.shields.io/badge/GHCR-weclaw--gateway-2563eb?logo=docker&logoColor=white)](https://github.com/zhangtongjob/weclaw-gateway/pkgs/container/weclaw-gateway)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.12+-059669.svg)](https://www.python.org/)
 [![Admin UI](https://img.shields.io/badge/Admin-Vue_3_+_TypeScript-42b883.svg)](web/admin)
 
 简体中文 | [English](README.en.md)
 
-开源、可一键 Docker 部署的**多租户微信 iLink（ClawBot）计费与可扩展 API 网关框架**。配套独立 Python Webhook SDK **`weclaw-hook`**、Vue 3 + TypeScript 独立管理后台与开箱即用 Demo。
+面向「想把微信 iLink AI 当服务运营」的开源**多租户账号托管、三段式预冻结计费与全链路审计网关**。配套 Vue 3 + TypeScript 独立管理后台与 `weclaw-hook` Python SDK。
 
-> **合规与定位说明**：本网关基于腾讯官方微信 ClawBot 底层 `iLink Bot API`（`ilinkai.weixin.qq.com`）实现。该接口定位于个人自托管 AI 助手通道，**不支持好友群聊与跨天主动推送**；单出口 IP 同时托管数百个以上微信号可能触发腾讯服务端流控。推荐用于个人自托管、团队内部共享与中小规模私域工具托管。
+### 为什么需要 WeClaw Gateway？
 
-## 项目目的与适用场景
+如果你只是**自己一个人**在微信里用 AI，腾讯官方插件、AstrBot、LangBot 或 OpenClaw 已经足够好用。WeClaw Gateway 解决的是「多客户账号托管 + 计费账本 + 通道故障排查」：
 
-WeClaw Gateway 将微信 ClawBot（iLink）个人通道封装为**多租户、可计费、可观测、可扩展**的服务底座，核心解决四类问题：
+| 场景 | 官方插件 / AstrBot / LangBot | WeClaw Gateway |
+| :--- | :--- | :--- |
+| 自己一个人用 | 更合适，直接用它们 | 过度设计 |
+| 托管 10~200 个客户微信账号 | 需开 N 个实例、手工维护 token | 单实例扫码托管，token AES-256-GCM 静态加密，重绑自动合并 |
+| 按点数 / 包期订阅收费 | 无 | 原子预冻结账本 + 卡密核销 + 欠费不断连（`/redeem` 自助复活） |
+| 通道抖动、丢消息排查 | 翻日志猜原因 | 全链路消息记录（入站 / 上游请求返回 / 微信下发结果） |
+| 复杂对话编排 | 强（工作流、知识库） | 不管，可作为它们的上游账号池与账本 |
 
-- **统一多租户托管**：客户自助扫码授权、`bot_token` AES-256-GCM 静态加密、重绑合并与 `errcode -14` 会话守卫冷却，免去人工维护多实例的成本。
-- **防超扣计费闭环**：原子预冻结（`balance -> frozen_balance`），仅在下游执行且微信投递成功后实扣退差，失败/超时/投递失败自动全额解冻。
-- **全模态办公兼容**：屏蔽 CDN AES-128-ECB 加解密及 Word/Excel/CSV/SILK 语音解析细节，向下游暴露统一强类型上下文。
-- **低门槛业务扩展**：提供 Python 原生插件、跨语言 HTTP Webhook（配套 `weclaw-hook` SDK）以及零代码 OpenAI 兼容多模态路由三种模式。
+> **一句话组合思路**：AstrBot / LangBot / OpenClaw 负责对话逻辑，WeClaw Gateway 负责多租户账号池、预冻结账本与全链路审计。
 
-适用场景：个人/团队自托管多账号微信 AI 助手、本地 CLI/微服务微信入口桥接、中小规模私域工具服务（按量点数或包期订阅）。
-
-## 核心特性
-
-- **多租户扫码托管与重绑合并**：每位用户扫码授权独立通道，凭证以 AES-256-GCM 加密落库；重新扫码自动按 `ilink_user_id` 合并原账户并保留余额。
-- **三段式预冻结账务闭环**：请求进入下游前原子冻结 `balance -> frozen_balance`，下游执行且微信投递双成功后实扣退差；任意失败、超时或投递失败自动全额解冻，杜绝并发超扣与投递失败吞点。
-- **欠费降级不断连**：余额归零进入 `billing_limited` 受限轮询态，仍放行 `/redeem`、`/balance`、`/web`、`/clear`、`/help`，用户可在微信对话框内直接发送卡密自助复活。
-- **7 种消息模态双向支持**：
-  - 入站：文本与引用、超链接（可选 SSRF 防护预览）、图片、Word（`.docx`/`.doc`）、Excel（`.xlsx`/`.xls`/`.csv`）、语音（WeChat ASR 转写 + 可选 `pilk` SILK 转 WAV）、视频（流式 AES-128-ECB 解密 + 封面提取）。
-  - 出站：长文本自动按 1800 字分片、超链接格式化拼接、图片/视频/文档 AES-128-ECB 加密上传微信 CDN；出站语音自动降级为文件附件规避 iLink 拒收。
-- **会话守卫状态机**：拉取协程与消费队列解耦，空轮询游标内存缓冲降低 SQLite 写入；命中微信 `errcode -14` 时自动冷却 60 分钟后再单次探测，连续 3 次失败才标记 `token_revoked`。
-- **双模式扩展 + 官方 Hook SDK**：
-  - 模式 A：启动期静态加载 `plugins/*.py` Python 插件（注入共享 HTTP 连接池）。
-  - 模式 B：跨语言 HTTP Webhook（带 `HMAC-SHA256` 签名、防重放与 SSRF 私网拦截）及内置 OpenAI 兼容多模态适配器。
-  - 官方 Python SDK **`weclaw-hook`**：15 行代码构建带验签、强类型模型与媒体回传的 Hook 服务，附带路由注册 CLI。
-- **Vue 3 + TypeScript 管理后台**：独立 `/admin/login` 登录界面与 7 天持久化 HttpOnly Cookie 会话，支持运行总览、租户管理、卡密批次与 CSV 导出、可视化路由表单、全局账单流水与**全链路消息记录**（可查看入站内容、回复、底层 API 请求与原始返回、微信下发结果）。
+> **合规与免责提示**：本网关仅基于腾讯官方 ClawBot 个人 `iLink Bot API` 实现，不支持好友群聊与跨天主动推送；单出口 IP 大规模托管存在流控与上游静默丢消息风险，**不承诺商用 SLA**。若对外提供收费的生成式 AI 服务，部署方须遵守当地法规（中国大陆须按《生成式人工智能服务管理暂行办法》履行备案或登记义务，并接入合规模型）。详情见 [SECURITY.md](SECURITY.md)。
 
 ## 界面预览
 
@@ -59,6 +49,21 @@ WeClaw Gateway 将微信 ClawBot（iLink）个人通道封装为**多租户、�
 | 动态路由与扩展配置 | 全链路消息记录与 API 详情 |
 | :---: | :---: |
 | ![动态路由与扩展配置](docs/images/05-admin-routes.png) | ![全链路消息记录与 API 详情](docs/images/06-admin-messages.png) |
+
+## 核心特性
+
+- **多租户扫码托管与重绑合并**：每位用户扫码授权独立通道，凭证以 AES-256-GCM 加密落库；重新扫码自动按 `ilink_user_id` 合并原账户并保留余额。
+- **三段式预冻结账务闭环**：请求进入下游前原子冻结 `balance -> frozen_balance`，下游执行且微信投递双成功后实扣退差；任意失败、超时或投递失败自动全额解冻，杜绝并发超扣与投递失败吞点。
+- **欠费降级不断连**：余额归零进入 `billing_limited` 受限轮询态，仍放行 `/redeem`、`/balance`、`/web`、`/clear`、`/help`，用户可在微信对话框内直接发送卡密自助复活。
+- **7 种消息模态双向支持**：
+  - 入站：文本与引用、超链接（可选 SSRF 防护预览）、图片、Word（`.docx`/`.doc`）、Excel（`.xlsx`/`.xls`/`.csv`）、语音（WeChat ASR 转写 + 可选 `pilk` SILK 转 WAV）、视频（流式 AES-128-ECB 解密 + 封面提取）。
+  - 出站：长文本自动按 1800 字分片、超链接格式化拼接、图片/视频/文档 AES-128-ECB 加密上传微信 CDN；出站语音自动降级为文件附件规避 iLink 拒收。
+- **会话守卫状态机**：拉取协程与消费队列解耦，空轮询游标内存缓冲降低 SQLite 写入；命中微信 `errcode -14` 时自动冷却 60 分钟后再单次探测，连续 3 次失败才标记 `token_revoked`。
+- **双模式扩展 + 官方 Hook SDK**：
+  - 模式 A：启动期静态加载 `plugins/*.py` Python 插件（注入共享 HTTP 连接池）。
+  - 模式 B：跨语言 HTTP Webhook（带 `HMAC-SHA256` 签名、防重放与 SSRF 私网拦截）及内置 OpenAI 兼容多模态适配器。
+  - 官方 Python SDK **`weclaw-hook`**：15 行代码构建带验签、强类型模型与媒体回传的 Hook 服务，附带路由注册 CLI。
+- **Vue 3 + TypeScript 管理后台**：独立 `/admin/login` 登录界面与 7 天持久化 HttpOnly Cookie 会话，支持运行总览、租户管理、卡密批次与 CSV 导出、可视化路由表单、全局账单流水与**全链路消息记录**（可查看入站内容、回复、底层 API 请求与原始返回、微信下发结果）。
 
 ## 架构概览
 
@@ -125,7 +130,22 @@ weclaw-gateway/
 
 ## 快速开始
 
-### 方式一：Docker Compose 一键部署（推荐）
+### 方式一：直接运行预构建 GHCR 镜像（最快，免编译）
+
+仓库通过 GitHub Actions 在发布 `v*` 标签时自动构建 `linux/amd64` 与 `linux/arm64` 多架构镜像（推送至 GHCR 后即可直接拉取）：
+
+```bash
+docker run -d --name weclaw-gateway \
+  -p 8000:8000 \
+  -v $(pwd)/data:/app/data \
+  -v $(pwd)/plugins:/app/plugins \
+  -e MASTER_ENCRYPTION_KEY="请替换为32字节以上随机强密钥" \
+  -e ADMIN_SECRET_TOKEN="请替换为随机管理员令牌" \
+  --restart unless-stopped \
+  ghcr.io/zhangtongjob/weclaw-gateway:latest
+```
+
+### 方式二：Docker Compose 本地构建启动
 
 ```bash
 git clone https://github.com/zhangtongjob/weclaw-gateway.git weclaw-gateway
@@ -143,7 +163,7 @@ docker compose up -d --build
 - 管理后台登录：`http://localhost:8000/admin/login`
 - 健康检查：`http://localhost:8000/health`
 
-### 方式二：本地源码运行（uv + Python 3.12）
+### 方式三：本地源码运行（uv + Python 3.12）
 
 ```bash
 cp .env.example .env

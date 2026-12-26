@@ -1,0 +1,28 @@
+name: 部署与配置求助
+description: Docker 启动、SSRF 白名单、反向代理或 Webhook 接入问题
+title: "[Help]: "
+labels: ["question"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: 你遇到的问题
+      description: 请说明你的部署拓扑（例如 Docker 访问宿主机 Webhook 或外部 OpenAI 兼容服务）。
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: 环境信息
+      placeholder: |
+        - 操作系统 / 架构：Linux amd64 / macOS arm64
+        - 部署方式：Docker Compose / uv
+        - 网关版本：v0.1.0
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关报错输出（已脱敏）
+      description: 请删除任何密钥、令牌与真实账号标识。
+      render: text

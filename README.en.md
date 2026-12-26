@@ -1,37 +1,30 @@
 # WeClaw Gateway
 
+[![CI](https://github.com/zhangtongjob/weclaw-gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/zhangtongjob/weclaw-gateway/actions/workflows/ci.yml)
+[![GHCR](https://img.shields.io/badge/GHCR-weclaw--gateway-2563eb?logo=docker&logoColor=white)](https://github.com/zhangtongjob/weclaw-gateway/pkgs/container/weclaw-gateway)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.12+-059669.svg)](https://www.python.org/)
 [![Admin UI](https://img.shields.io/badge/Admin-Vue_3_+_TypeScript-42b883.svg)](web/admin)
 
 [简体中文](README.md) | English
 
-An open-source, Docker-ready **multi-tenant WeChat iLink (ClawBot) billing and extensible API gateway**. Ships with the standalone Python Webhook SDK **`weclaw-hook`**, a Vue 3 + TypeScript admin console, and ready-to-run demos.
+An open-source **multi-tenant account pool, atomic pre-freeze billing ledger, and full-trace audit gateway** for operators turning WeChat iLink (ClawBot) AI into a paid or shared service. Ships with a Vue 3 + TypeScript admin console and the `weclaw-hook` Python SDK.
 
-> **Scope and compliance note**: This gateway communicates through Tencent's official ClawBot `iLink Bot API` (`ilinkai.weixin.qq.com`). That interface is designed for personal self-hosted AI assistant channels. It **does not support group chats or arbitrary cross-day proactive pushes**. Hosting hundreds of WeChat accounts behind a single egress IP may trigger server-side rate limits. Recommended for personal self-hosting, internal team sharing, and small-scale private tools.
+### Why WeClaw Gateway?
 
-## Purpose and Use Cases
+If you only need WeChat AI **for yourself**, Tencent's official plugin, AstrBot, LangBot, or OpenClaw already work great. WeClaw Gateway exists for **hosting multiple customer accounts, metering credits accurately, and auditing channel failures**:
 
-WeClaw Gateway wraps personal WeChat ClawBot channels into a **multi-tenant, billable, observable, and extensible** service layer solving four core problems:
+| Scenario | Official Plugin / AstrBot / LangBot | WeClaw Gateway |
+| :--- | :--- | :--- |
+| Single personal account | Better fit — use them directly | Over-engineered |
+| Managing 10–200 customer accounts | Run N instances, manage tokens manually | Single-instance QR onboarding, AES-256-GCM encrypted tokens, auto-merge on re-scan |
+| Charging credits or subscriptions | Not built in | Atomic pre-freeze ledger, CDK top-ups, non-disconnecting `/redeem` recovery |
+| Debugging silent drops / jitter | Guess from raw logs | Full sanitized message logs (inbound, upstream request/response, WeChat delivery) |
+| Conversation workflows & RAG | Strong (agents, knowledge bases) | Out of scope — use WeClaw upstream as the account pool & ledger |
 
-- **Unified multi-tenant hosting**: Self-service QR onboarding, AES-256-GCM encryption for `bot_token` at rest, automatic account merging on re-bind, and `errcode -14` session cooldown guards.
-- **Overdraw-proof billing loop**: Atomic credit pre-freeze (`balance -> frozen_balance`), settling and refunding the difference only after both downstream execution and WeChat delivery succeed. Any timeout, error, or delivery failure releases 100% of frozen credits.
-- **Office and rich media compatibility**: Abstracts CDN AES-128-ECB crypto and Word/Excel/CSV/SILK voice parsing behind a clean typed context.
-- **Low-friction extensibility**: Supports in-process Python plugins, cross-language HTTP Webhooks via `weclaw-hook`, and zero-code OpenAI-compatible multimodal routes.
+> **Composable by design**: Let AstrBot / LangBot / OpenClaw handle chat logic and workflows; let WeClaw Gateway handle the multi-tenant account pool, billing ledger, and delivery audit trail.
 
-Ideal for personal or team self-hosted multi-account WeChat AI assistants, local CLI or microservice bridges (such as Codex CLI), and small-scale pay-as-you-go or subscription tools.
-
-## Key Features
-
-- **Multi-tenant QR onboarding and merge**: Each user binds an isolated channel via QR scan. Credentials are encrypted with AES-256-GCM; re-scanning merges into the existing account by `ilink_user_id` and preserves balances.
-- **Three-stage atomic pre-freeze billing**: Pre-freezes credits before downloading large attachments or invoking downstream handlers, settles actual cost after successful WeChat delivery, and auto-refunds on failure or timeout.
-- **Non-disconnecting low-balance mode**: Zero-balance accounts enter `billing_limited` polling while still allowing `/redeem`, `/balance`, `/web`, `/clear`, and `/help` so users can top up right inside WeChat.
-- **7-modality bidirectional media**:
-  - Inbound: text and quotes, hyperlinks (optional SSRF-guarded preview), images, Word (`.docx`/`.doc`), Excel (`.xlsx`/`.xls`/`.csv`), voice (WeChat ASR plus optional `pilk` SILK-to-WAV), and video (streaming AES-128-ECB decryption plus thumbnail).
-  - Outbound: 1800-char chunking, formatted link lists, and AES-128-ECB encrypted uploads to WeChat CDN. Outbound voice automatically falls back to a file attachment (`type=4`) to avoid iLink rejection.
-- **Session guard state machine**: Long-polling workers are decoupled from the consumer pool with an in-memory cursor buffer to reduce SQLite writes. Hitting `errcode -14` cools down for 60 minutes before probing again, marking `token_revoked` only after 3 consecutive failures.
-- **Three extension modes plus `weclaw-hook` SDK**: Static `plugins/*.py` plugins with a shared pooled HTTP client, HMAC-SHA256 signed HTTP Webhooks with SSRF protection, and built-in OpenAI-compatible multimodal routing.
-- **Vue 3 + TypeScript admin console**: Standalone `/admin/login` page with a 7-day persistent HttpOnly cookie session, covering overview metrics, tenant management, CDK batches and CSV export, visual route configuration, global billing ledger, and **full message logs** with sanitized downstream requests/responses and WeChat delivery results.
+> **Compliance & disclaimer**: Built on Tencent's official personal 1:1 `iLink Bot API` (no group chats, no arbitrary cross-day proactive pushes). Single-IP deployments may hit rate limits and upstream silent drops — **no guaranteed commercial SLA**. If you charge external users for generative AI services, you are responsible for complying with local regulations (including filing/registration requirements under China's Interim Measures for Generative AI Services where applicable). See [SECURITY.md](SECURITY.md).
 
 ## UI Screenshots
 
@@ -56,6 +49,18 @@ The web screenshots below use sanitized demo data:
 | Dynamic Routes & Extensions | Full Message Logs & API Trace Drawer |
 | :---: | :---: |
 | ![Dynamic Routes & Extensions](docs/images/05-admin-routes.png) | ![Full Message Logs & API Trace Drawer](docs/images/06-admin-messages.png) |
+
+## Key Features
+
+- **Multi-tenant QR onboarding and merge**: Each user binds an isolated channel via QR scan. Credentials are encrypted with AES-256-GCM; re-scanning merges into the existing account by `ilink_user_id` and preserves balances.
+- **Three-stage atomic pre-freeze billing**: Pre-freezes credits before downloading large attachments or invoking downstream handlers, settles actual cost after successful WeChat delivery, and auto-refunds on failure or timeout.
+- **Non-disconnecting low-balance mode**: Zero-balance accounts enter `billing_limited` polling while still allowing `/redeem`, `/balance`, `/web`, `/clear`, and `/help` so users can top up right inside WeChat.
+- **7-modality bidirectional media**:
+  - Inbound: text and quotes, hyperlinks (optional SSRF-guarded preview), images, Word (`.docx`/`.doc`), Excel (`.xlsx`/`.xls`/`.csv`), voice (WeChat ASR plus optional `pilk` SILK-to-WAV), and video (streaming AES-128-ECB decryption plus thumbnail).
+  - Outbound: 1800-char chunking, formatted link lists, and AES-128-ECB encrypted uploads to WeChat CDN. Outbound voice automatically falls back to a file attachment (`type=4`) to avoid iLink rejection.
+- **Session guard state machine**: Long-polling workers are decoupled from the consumer pool with an in-memory cursor buffer to reduce SQLite writes. Hitting `errcode -14` cools down for 60 minutes before probing again, marking `token_revoked` only after 3 consecutive failures.
+- **Three extension modes plus `weclaw-hook` SDK**: Static `plugins/*.py` plugins with a shared pooled HTTP client, HMAC-SHA256 signed HTTP Webhooks with SSRF protection, and built-in OpenAI-compatible multimodal routing.
+- **Vue 3 + TypeScript admin console**: Standalone `/admin/login` page with a 7-day persistent HttpOnly cookie session, covering overview metrics, tenant management, CDK batches and CSV export, visual route configuration, global billing ledger, and **full message logs** with sanitized downstream requests/responses and WeChat delivery results.
 
 ## Architecture Overview
 
@@ -122,7 +127,22 @@ weclaw-gateway/
 
 ## Quick Start
 
-### Option 1: Docker Compose (Recommended)
+### Option 1: Prebuilt GHCR Image (Fastest, No Build)
+
+Multi-arch images (`linux/amd64`, `linux/arm64`) are built automatically via GitHub Actions on `v*` tags:
+
+```bash
+docker run -d --name weclaw-gateway \
+  -p 8000:8000 \
+  -v $(pwd)/data:/app/data \
+  -v $(pwd)/plugins:/app/plugins \
+  -e MASTER_ENCRYPTION_KEY="replace_with_32+_char_random_key" \
+  -e ADMIN_SECRET_TOKEN="replace_with_random_admin_token" \
+  --restart unless-stopped \
+  ghcr.io/zhangtongjob/weclaw-gateway:latest
+```
+
+### Option 2: Docker Compose (Build Locally)
 
 ```bash
 git clone https://github.com/zhangtongjob/weclaw-gateway.git weclaw-gateway
@@ -140,7 +160,7 @@ Default endpoints:
 - Admin console login: `http://localhost:8000/admin/login`
 - Health check: `http://localhost:8000/health`
 
-### Option 2: Run from Source (uv + Python 3.12)
+### Option 3: Run from Source (uv + Python 3.12)
 
 ```bash
 cp .env.example .env

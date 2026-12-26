@@ -1,0 +1,43 @@
+name: Bug 报告
+description: 反馈网关、计费账务、管理后台或 weclaw-hook SDK 的缺陷
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: 问题描述
+      description: 清晰说明发生了什么，以及预期行为是什么。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 配置 ...
+        2. 发送指令 ...
+        3. 查看 /admin/messages 中记录 ...
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: 部署方式
+      options:
+        - Docker Compose
+        - Prebuilt GHCR image (docker run)
+        - Source (uv + Python 3.12)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / Commit
+      placeholder: 例如 v0.1.0 或 git commit hash
+  - type: textarea
+    id: logs
+    attributes:
+      label: 脱敏日志或消息记录详情
+      description: 请务必移除 MASTER_ENCRYPTION_KEY、ADMIN_SECRET_TOKEN、bot_token 与个人 ilink_user_id。
+      render: text

@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 
@@ -197,13 +197,19 @@ def create_app(config: AppConfig | None = None, *, start_background_workers: boo
 
     @app.get("/admin/")
     @app.get("/admin/{full_path:path}")
-    async def admin_spa(full_path: str = "") -> FileResponse:
+    async def admin_spa(full_path: str = "") -> Response:
         dist_root = ADMIN_DIST_DIR.resolve()
         if full_path:
             candidate = (dist_root / full_path).resolve()
             if dist_root in candidate.parents and candidate.is_file():
                 return FileResponse(candidate)
-        return FileResponse(dist_root / "index.html")
+        index_file = dist_root / "index.html"
+        if not index_file.is_file():
+            return HTMLResponse(
+                "<h3>Admin UI not built</h3><p>Run <code>cd web/admin && npm ci && npm run build</code>.</p>",
+                status_code=503,
+            )
+        return FileResponse(index_file)
 
     return app
 
