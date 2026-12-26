@@ -9,6 +9,7 @@ import tempfile
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse, urlunparse
 
 from fastapi import HTTPException
 from weclaw_hook import (
@@ -25,6 +26,30 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 EXEC_SEMAPHORE = asyncio.Semaphore(int(os.getenv("CODEX_MAX_CONCURRENCY", "4")))
 EXEC_TIMEOUT_SECONDS = float(os.getenv("CODEX_TIMEOUT_SECONDS", "600"))
 FIXED_COST_CREDITS = int(os.getenv("CODEX_FIXED_COST", "1"))
+CODEX_SANDBOX_MODE = os.getenv("CODEX_SANDBOX_MODE", "workspace-write").strip() or "workspace-write"
+GATEWAY_INTERNAL_URL = os.getenv("GATEWAY_INTERNAL_URL", "").strip().rstrip("/")
+
+
+def _rewrite_media_urls(items: list[Any]) -> list[Any]:
+    if not GATEWAY_INTERNAL_URL:
+        return items
+    target = urlparse(GATEWAY_INTERNAL_URL)
+    if not target.scheme or not target.netloc:
+        return items
+    rewritten: list[Any] = []
+    for item in items:
+        if not item.signed_url:
+            rewritten.append(item)
+            continue
+        parsed = urlparse(item.signed_url)
+        if parsed.hostname in {"localhost", "127.0.0.1"}:
+            new_url = urlunparse(
+                (target.scheme, target.netloc, parsed.path, parsed.params, parsed.query, parsed.fragment)
+            )
+            rewritten.append(item.model_copy(update={"signed_url": new_url}))
+        else:
+            rewritten.append(item)
+    return rewritten
 
 
 def resolve_codex_bin() -> str:
@@ -102,6 +127,7 @@ hook = WeClawHookApp(
     health_extra=lambda: {
         "codex_bin": resolve_codex_bin(),
         "timeout_seconds": EXEC_TIMEOUT_SECONDS,
+        "sandbox_mode": CODEX_SANDBOX_MODE,
     },
 )
 
@@ -133,18 +159,22 @@ async def handle_codex(req: HookRequest) -> HookResponse:
             out_file = tmpdir / "last_message.txt"
 
             image_paths = await download_media_to_dir(
-                req.media_items,
+                _rewrite_media_urls(req.media_items),
                 input_dir,
                 media_types={"image"},
             )
             ignored = {out_file.resolve(), *(p.resolve() for p in image_paths)}
 
+            sandbox_args = (
+                ["--dangerously-bypass-approvals-and-sandbox"]
+                if CODEX_SANDBOX_MODE == "bypass"
+                else ["--sandbox", CODEX_SANDBOX_MODE]
+            )
             cmd = [
                 codex_bin,
                 "exec",
                 "--skip-git-repo-check",
-                "--sandbox",
-                "workspace-write",
+                *sandbox_args,
                 "--ephemeral",
                 "--color",
                 "never",

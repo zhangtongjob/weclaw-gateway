@@ -15,3 +15,24 @@ services:
       - MEDIA_TMP_DIR=/app/data/media_tmp
     stop_grace_period: 30s
     restart: unless-stopped
+
+  codex-webhook:
+    build:
+      context: .
+      dockerfile: demos/codex_webhook/Dockerfile
+    container_name: weclaw-codex-webhook
+    ports:
+      - "9001:9001"
+    volumes:
+      - ${CODEX_CONFIG_DIR:-./data/codex}:/codex-config:ro
+    env_file:
+      - .env
+    environment:
+      - CODEX_WEBHOOK_SECRET=${WEBHOOK_SECRET:-}
+      - CODEX_TIMEOUT_SECONDS=${CODEX_TIMEOUT_SECONDS:-600}
+      - CODEX_MAX_CONCURRENCY=${CODEX_MAX_CONCURRENCY:-4}
+      - CODEX_FIXED_COST=${CODEX_FIXED_COST:-1}
+      - CODEX_SANDBOX_MODE=${CODEX_SANDBOX_MODE:-workspace-write}
+      - GATEWAY_INTERNAL_URL=http://gateway:8000
+    stop_grace_period: 30s
+    restart: unless-stopped
