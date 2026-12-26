@@ -4,6 +4,8 @@
 [![Python](https://img.shields.io/badge/Python-3.12+-059669.svg)](https://www.python.org/)
 [![Admin UI](https://img.shields.io/badge/Admin-Vue_3_+_TypeScript-42b883.svg)](web/admin)
 
+简体中文 | [English](README.en.md)
+
 开源、可一键 Docker 部署的**多租户微信 iLink（ClawBot）计费与可扩展 API 网关框架**。配套独立 Python Webhook SDK **`weclaw-hook`**、Vue 3 + TypeScript 独立管理后台与开箱即用 Demo。
 
 > **合规与定位说明**：本网关基于腾讯官方微信 ClawBot 底层 `iLink Bot API`（`ilinkai.weixin.qq.com`）实现。该接口定位于个人自托管 AI 助手通道，**不支持好友群聊与跨天主动推送**；单出口 IP 同时托管数百个以上微信号可能触发腾讯服务端流控。推荐用于个人自托管、团队内部共享与中小规模私域工具托管。
@@ -33,6 +35,22 @@ WeClaw Gateway 将微信 ClawBot（iLink）个人通道封装为**多租户、�
   - 模式 B：跨语言 HTTP Webhook（带 `HMAC-SHA256` 签名、防重放与 SSRF 私网拦截）及内置 OpenAI 兼容多模态适配器。
   - 官方 Python SDK **`weclaw-hook`**：15 行代码构建带验签、强类型模型与媒体回传的 Hook 服务，附带路由注册 CLI。
 - **Vue 3 + TypeScript 管理后台**：独立 `/admin/login` 登录界面与 7 天持久化 HttpOnly Cookie 会话，支持运行总览、租户管理、卡密批次与 CSV 导出、可视化路由表单、全局账单流水与**全链路消息记录**（可查看入站内容、回复、底层 API 请求与原始返回、微信下发结果）。
+
+## 界面预览
+
+以下截图均使用脱敏演示数据截取：
+
+| 扫码绑定首页 | 客户自助查账与卡密充值 |
+| :---: | :---: |
+| ![扫码绑定首页](docs/images/01-onboarding.png) | ![客户自助查账与卡密充值](docs/images/02-account.png) |
+
+| 运行总览与资金盘面 | 租户管理与轮询状态 |
+| :---: | :---: |
+| ![运行总览与资金盘面](docs/images/04-admin-overview.png) | ![租户管理与轮询状态](docs/images/03-admin-tenants.png) |
+
+| 动态路由与扩展配置 | 全链路消息记录与 API 详情 |
+| :---: | :---: |
+| ![动态路由与扩展配置](docs/images/05-admin-routes.png) | ![全链路消息记录与 API 详情](docs/images/06-admin-messages.png) |
 
 ## 架构概览
 
@@ -87,6 +105,7 @@ weclaw-gateway/
 ├── plugins/                 # 挂载目录：自定义 Python 业务插件
 ├── alembic/                 # 数据库迁移脚本
 ├── docs/
+│   ├── images/              # 界面展示截图
 │   ├── architecture.md      # 实现原理、状态机、预冻结账务、7 模态加解密与安全模型
 │   ├── configuration.md     # 环境变量、config.yaml、管理后台/自助端操作手册与排障
 │   ├── deployment.md        # Docker / uv+systemd / PostgreSQL / HTTPS / WAL 热备份
